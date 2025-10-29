@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trang Tra Cứu & Tạo Đội Pokémon</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Định nghĩa màu sắc cơ bản cho các hệ (Types) */
+        .type-normal { background-color: #A8A878; }
+        .type-fire { background-color: #F08030; }
+        .type-water { background-color: #6890F0; }
+        .type-grass { background-color: #78C850; }
+        .type-electric { background-color: #F8D030; }
+        .type-ice { background-color: #98D8D8; }
+        .type-fighting { background-color: #C03028; }
+        .type-poison { background-color: #A040A0; }
+        .type-ground { background-color: #E0C068; }
+        .type-flying { background-color: #A890F0; }
+        .type-psychic { background-color: #F85888; }
+        .type-bug { background-color: #A8B820; }
+        .type-rock { background-color: #B8A038; }
+        .type-ghost { background-color: #705898; }
+        .type-dragon { background-color: #7038F8; }
+        .type-steel { background-color: #B8B8D0; }
+        .type-dark { background-color: #705848; }
+        .type-fairy { background-color: #EE99AC; }
+        /* Style chung cho tag hệ (Dùng cho cả team và kết quả đơn) */
+        .pokemon-type-tag {
+            color: white;
+            padding: 2px 8px; /* Giảm padding cho thẻ nhỏ */
+            border-radius: 9999px; 
+            font-size: 0.75rem; /* text-xs */
+            font-weight: 600; 
+            text-transform: capitalize;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            /* Thêm kiểu dáng cho thẻ có thể nhấp được */
+            cursor: pointer; 
+            transition: opacity 0.2s;
+        }
+        .pokemon-type-tag:hover {
+            opacity: 0.8;
+        }
+        /* Style cho kết quả tương quan hệ */
+        .matchup-container {
+            border: 2px solid;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .matchup-weakness { border-color: #ef4444; background-color: #fee2e2; } /* red-500, red-100 */
+        .matchup-resistance { border-color: #10b981; background-color: #d1fae5; } /* emerald-500, emerald-100 */
+        .matchup-immunity { border-color: #3b82f6; background-color: #eff6ff; } /* blue-500, blue-100 */
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white p-6 md:p-8 rounded-xl shadow-2xl w-full max-w-4xl">
+        <h1 class="text-3xl font-extrabold text-indigo-700 text-center mb-6">Trang Tra Cứu & Tạo Đội Pokémon</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            
+            <div class="order-2 md:order-1 border-t md:border-t-0 pt-6 md:pt-0 border-gray-200">
+                <h2 class="text-xl font-bold text-indigo-700 text-center mb-4 border-b pb-2">Tra Cứu Pokémon theo ID</h2>
+                <p class="text-gray-600 mb-4 text-center">Nhập số thứ tự (ID) của Pokémon để xem chi tiết.</p>
+                <div class="space-y-4 mb-8">
+                    <input 
+                        type="number" 
+                        id="pokemonIdInput" 
+                        placeholder="Ví dụ: 25 (Pikachu)" 
+                        min="1"
+                        class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 shadow-sm"
+                    >
+                    <button 
+                        id="searchButton" 
+                        onclick="fetchPokemonName()"
+                        class="w-full bg-indigo-600 text-white p-3 rounded-lg font-semibold hover:bg-indigo-700 transition duration-200 ease-in-out shadow-lg transform hover:scale-[1.01] active:scale-[0.99]"
+                    >
+                        Tìm Pokémon
+                    </button>
+                </div>
+                
+                <div id="resultArea" class="mt-4 pt-4 border-t border-gray-200">
+                    <p id="loadingMessage" class="hidden text-center text-indigo-500 font-medium">Đang tìm kiếm...</p>
+                    <div id="pokemonResult" class="hidden bg-indigo-50 border-l-4 border-indigo-500 p-4 rounded-lg shadow-inner flex flex-col items-center">
+                        <h2 class="text-xl font-bold text-indigo-800 mb-2">Kết Quả Tra Cứu Đơn</h2>
+                        <img id="pokemonImage" src="" alt="Hình ảnh Pokémon" class="w-32 h-32 object-contain mb-4 bg-white rounded-lg p-2 shadow-md">
+                        <p class="text-gray-700">ID: <span id="displayId" class="font-mono font-semibold"></span></p>
+                        <p class="text-gray-700">Tên: <span id="displayName" class="font-extrabold text-2xl text-red-600 capitalize"></span></p>
+
+                        <div class="mt-4 w-full">
+                            <p class="text-gray-700 font-medium mb-2 text-center">Đặc tính (Abilities):</p>
+                            <div id="abilitiesContainer" class="flex flex-col items-center gap-1 text-sm text-gray-600">
+                                </div>
+                        </div>
+
+                        <div class="mt-4 w-full">
+                            <p class="text-gray-700 font-medium mb-2 text-center">Hệ (Type) <span class="text-xs text-indigo-500 italic">(Nhấn để xem danh sách Pokémon cùng hệ)</span>:</p>
+                            <div id="typesContainer" class="flex justify-center flex-wrap gap-2">
+                                </div>
+                        </div>
+                        
+                    </div>
+                    <div id="errorMessage" class="hidden bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-lg shadow-inner">
+                        <p id="errorText"></p>
+                    </div>
+                </div>
+
+                <div class="mt-8 pt-6 border-t border-gray-200">
+                    <h2 class="text-xl font-bold text-red-700 text-center mb-4 border-b pb-2">Tra Cứu Điểm Mạnh/Điểm Yếu (Phòng thủ)</h2>
+                    <p class="text-gray-600 mb-4 text-center text-sm">Chọn hệ hoặc song hệ để xem khả năng phòng thủ.</p>
+
+                    <div class="flex gap-2 mb-4">
+                        <select id="primaryTypeMatchup" class="w-1/2 p-3 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 shadow-sm">
+                            <option value="">Chọn Hệ chính</option>
+                        </select>
+                        <select id="secondaryTypeMatchup" class="w-1/2 p-3 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 shadow-sm">
+                            <option value="">Chọn Hệ phụ (Tùy chọn)</option>
+                        </select>
+                    </div>
+
+                    <button 
+                        id="matchupButton" 
+                        onclick="displayTypeMatchup()"
+                        class="w-full bg-red-600 text-white p-3 rounded-lg font-semibold hover:bg-red-700 transition duration-200 ease-in-out shadow-lg transform hover:scale-[1.01] active:scale-[0.99]"
+                    >
+                        Tra Cứu Tương Quan Hệ
+                    </button>
+                    <p id="matchupLoadingMessage" class="hidden text-center text-red-500 font-medium mt-4">Đang tải dữ liệu tương quan...</p>
+                    
+                    <div id="matchupResultArea" class="mt-6">
+                        </div>
+                </div>
+                <div id="typePokemonListArea" class="mt-8 pt-6 border-t border-gray-200 hidden">
+                    <h2 class="text-xl font-bold text-purple-700 text-center mb-4">
+                        Danh sách Pokémon hệ: <span id="typeListName" class="capitalize"></span>
+                    </h2>
+                    <p id="typeListLoading" class="hidden text-center text-purple-500 font-medium mb-4">Đang tải danh sách...</p>
+                    <div id="typeListContainer" class="grid grid-cols-3 gap-4 max-h-96 overflow-y-auto p-2 border rounded-lg bg-purple-50">
+                        </div>
+                    <p class="text-xs text-gray-500 text-center mt-2">(Chỉ hiển thị 100 Pokémon đầu tiên)</p>
+                </div>
+
+            </div>
+
+            <div class="order-1 md:order-2 border-b md:border-b-0 pb-6 md:pb-0 border-gray-200">
+                <h2 class="text-xl font-bold text-green-700 text-center mb-4 border-b pb-2">Tạo Đội Ngẫu Nhiên (6 Pokémon)</h2>
+                
+                <div class="flex flex-col gap-4 mb-4">
+                    <select id="genFilter" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 shadow-sm">
+                        <option value="">Chọn Thế hệ (Gen)</option>
+                        <option value="1">Gen I (1-151)</option>
+                        <option value="2">Gen II (152-251)</option>
+                        <option value="3">Gen III (252-386)</option>
+                        <option value="4">Gen IV (387-493)</option>
+                        <option value="5">Gen V (494-649)</option>
+                        <option value="6">Gen VI (650-721)</option>
+                        <option value="7">Gen VII (722-809)</option>
+                        <option value="8">Gen VIII (810-905)</option>
+                        <option value="9">Gen IX (906-1025)</option>
+                    </select>
+                    <select id="typeFilter" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 shadow-sm">
+                        <option value="">Chọn Hệ (Type)</option>
+                        <option value="normal">Normal</option>
+                        <option value="fire">Fire</option>
+                        <option value="water">Water</option>
+                        <option value="grass">Grass</option>
+                        <option value="electric">Electric</option>
+                        <option value="ice">Ice</option>
+                        <option value="fighting">Fighting</option>
+                        <option value="poison">Poison</option>
+                        <option value="ground">Ground</option>
+                        <option value="flying">Flying</option>
+                        <option value="psychic">Psychic</option>
+                        <option value="bug">Bug</option>
+                        <option value="rock">Rock</option>
+                        <option value="ghost">Ghost</option>
+                        <option value="dragon">Dragon</option>
+                        <option value="steel">Steel</option>
+                        <option value="dark">Dark</option>
+                        <option value="fairy">Fairy</option>
+                    </select>
+                </div>
+
+                <button 
+                    id="generateTeamButton" 
+                    class="w-full bg-green-600 text-white p-4 rounded-lg font-extrabold text-xl hover:bg-green-700 transition duration-200 ease-in-out shadow-lg transform hover:scale-[1.01] active:scale-[0.99] tracking-wider"
+                >
+                    TẠO ĐỘI NGẪU NHIÊN NGAY
+                </button>
+                <p id="teamLoadingMessage" class="hidden text-center text-green-500 font-medium mt-4">Đang tạo đội, vui lòng chờ...</p>
+                
+                <div id="randomTeamContainer" class="mt-6 grid grid-cols-2 gap-4">
+                    </div>
+            </div>
+
+        </div> </div>
+
+    <script>
+        const API_BASE_URL = 'https://pokeapi.co/api/v2/pokemon/';
+        const API_TYPE_URL = 'https://pokeapi.co/api/v2/type/';
+        const MAX_POKEMON_ID = 1025; 
+        
+        // Tất cả các hệ trong Pokémon
+        const ALL_TYPES = [
+            'normal', 'fire', 'water', 'grass', 'electric', 'ice', 
+            'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 
+            'rock', 'ghost', 'dragon', 'steel', 'dark', 'fairy'
+        ];
+
+        // Cache dữ liệu tương quan hệ (Để không cần gọi API nhiều lần)
+        let typeMatchupData = {};
+
+        // Generation ID Ranges (Giữ nguyên)
+        const GEN_RANGES = {
+            '1': { min: 1, max: 151 },
+            '2': { min: 152, max: 251 },
+            '3': { min: 252, max: 386 },
+            '4': { min: 387, max: 493 },
+            '5': { min: 494, max: 649 },
+            '6': { min: 650, max: 721 },
+            '7': { min: 722, max: 809 },
+            '8': { min: 810, max: 905 },
+            '9': { min: 906, max: MAX_POKEMON_ID }
+        };
+
+        // UI elements for single lookup
+        const idInput = document.getElementById('pokemonIdInput');
+        const searchButton = document.getElementById('searchButton');
+        const pokemonResult = document.getElementById('pokemonResult');
+        const errorMessage = document.getElementById('errorMessage');
+        const loadingMessage = document.getElementById('loadingMessage');
+        const displayId = document.getElementById('displayId');
+        const displayName = document.getElementById('displayName');
+        const pokemonImage = document.getElementById('pokemonImage'); 
+        const typesContainer = document.getElementById('typesContainer'); 
+        const abilitiesContainer = document.getElementById('abilitiesContainer'); 
+        const errorText = document.getElementById('errorText');
+
+        // UI elements for random team generation
+        const generateTeamButton = document.getElementById('generateTeamButton');
+        const teamLoadingMessage = document.getElementById('teamLoadingMessage');
+        const randomTeamContainer = document.getElementById('randomTeamContainer');
+        const genFilter = document.getElementById('genFilter'); 
+        const typeFilter = document.getElementById('typeFilter'); 
+
+        // UI elements for type list
+        const typePokemonListArea = document.getElementById('typePokemonListArea');
+        const typeListContainer = document.getElementById('typeListContainer');
+        const typeListName = document.getElementById('typeListName');
+        const typeListLoading = document.getElementById('typeListLoading');
+        
+        // PHẦN MỚI: UI elements for Type Matchup
+        const primaryTypeMatchup = document.getElementById('primaryTypeMatchup');
+        const secondaryTypeMatchup = document.getElementById('secondaryTypeMatchup');
+        const matchupButton = document.getElementById('matchupButton');
+        const matchupResultArea = document.getElementById('matchupResultArea');
+        const matchupLoadingMessage = document.getElementById('matchupLoadingMessage');
+        
+        /**
+         * Hàm bổ sung Options vào các thẻ Select.
+         */
+        function populateTypeSelects() {
+            const typesHTML = ALL_TYPES.map(type => `<option value="${type}">${type.charAt(0).toUpperCase() + type.slice(1)}</option>`).join('');
+            
+            // Thêm options cho Tra cứu Điểm Mạnh/Yếu
+            primaryTypeMatchup.innerHTML += typesHTML;
+            secondaryTypeMatchup.innerHTML += typesHTML;
+            
+            // Thêm options cho Bộ lọc đội ngẫu nhiên (nếu chưa có)
+            const teamTypeFilter = document.getElementById('typeFilter');
+            if (teamTypeFilter.options.length <= 1) { // Chỉ thêm nếu chưa có (chỉ có option mặc định)
+                teamTypeFilter.innerHTML += typesHTML;
+            }
+        }
+
+        /**
+         * Hides all result areas (single and team, type list, and matchup) and clears content.
+         */
+        function hideAllMessages() {
+            // Hide single lookup results
+            pokemonResult.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            loadingMessage.classList.add('hidden');
+            
+            // Clear single lookup content
+            pokemonImage.src = ''; 
+            pokemonImage.alt = 'Hình ảnh Pokémon';
+            typesContainer.innerHTML = ''; 
+            abilitiesContainer.innerHTML = ''; 
+            
+            // Clear random team results
+            randomTeamContainer.innerHTML = ''; 
+
+            // ẨN: Type List
+            typePokemonListArea.classList.add('hidden');
+            typeListContainer.innerHTML = '';
+            typeListLoading.classList.add('hidden');
+            
+            // ẨN: Matchup Result
+            matchupResultArea.innerHTML = '';
+            matchupLoadingMessage.classList.add('hidden');
+        }
+        
+        // Các hàm getRandomPokemonId, renderPokemonCard, getFilteredPokemonIds, fetchRandomTeam, 
+        // fetchPokemonByType, renderPokemonListByType, và fetchPokemonName (CÓ CHỈNH SỬA) giữ nguyên logic
+        
+        // [HÀM HỖ TRỢ ĐỂ LẤY DỮ LIỆU TƯƠNG QUAN HỆ]
+        async function fetchAllTypesData() {
+            if (Object.keys(typeMatchupData).length === ALL_TYPES.length) {
+                return; // Đã tải xong
+            }
+            
+            matchupLoadingMessage.classList.remove('hidden');
+            
+            const fetchPromises = ALL_TYPES.map(type => 
+                fetch(API_TYPE_URL + type).then(res => res.json())
+            );
+
+            const results = await Promise.all(fetchPromises);
+
+            results.forEach(data => {
+                const typeName = data.name;
+                typeMatchupData[typeName] = data.damage_relations;
+            });
+            
+            matchupLoadingMessage.classList.add('hidden');
+        }
+        
+        // [HÀM CHÍNH ĐỂ TÍNH VÀ HIỂN THỊ TƯƠNG QUAN HỆ]
+        function displayTypeMatchup() {
+            // Ẩn các khu vực hiển thị khác ở cột trái (kết quả đơn và danh sách hệ)
+            pokemonResult.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            typePokemonListArea.classList.add('hidden');
+
+            matchupResultArea.innerHTML = ''; 
+            
+            const primary = primaryTypeMatchup.value;
+            const secondary = secondaryTypeMatchup.value;
+
+            if (!primary) {
+                matchupResultArea.innerHTML = `<p class="text-center text-red-600 bg-red-100 p-3 rounded-lg">Vui lòng chọn ít nhất một Hệ chính.</p>`;
+                return;
+            }
+
+            const typesToEvaluate = primary === secondary ? [primary] : [primary, secondary].filter(t => t);
+            
+            const damageMultipliers = {}; // { type: multiplier }
+
+            ALL_TYPES.forEach(attackingType => {
+                let multiplier = 1;
+
+                // Tính toán Defensive Multiplier
+                typesToEvaluate.forEach(defendingType => {
+                    const relations = typeMatchupData[defendingType];
+                    
+                    if (!relations) {
+                        console.error(`Dữ liệu không tìm thấy cho hệ: ${defendingType}`);
+                        return;
+                    }
+
+                    // Kiểm tra Miễn Nhiễm (No Damage)
+                    if (relations.no_damage_from.some(rel => rel.name === attackingType)) {
+                        multiplier = 0;
+                    } 
+                    // Kiểm tra Kháng (Half Damage)
+                    else if (relations.half_damage_from.some(rel => rel.name === attackingType)) {
+                        multiplier *= 0.5;
+                    } 
+                    // Kiểm tra Điểm Yếu (Double Damage)
+                    else if (relations.double_damage_from.some(rel => rel.name === attackingType)) {
+                        multiplier *= 2;
+                    }
+                    // Nếu không nằm trong 3 trường hợp trên, multiplier giữ nguyên 1.
+                });
+                
+                damageMultipliers[attackingType] = multiplier;
+            });
+
+            // Phân loại kết quả
+            const weaknesses = ALL_TYPES.filter(type => damageMultipliers[type] > 1);
+            const resistances = ALL_TYPES.filter(type => damageMultipliers[type] < 1 && damageMultipliers[type] > 0);
+            const immunities = ALL_TYPES.filter(type => damageMultipliers[type] === 0);
+            
+            // Xây dựng HTML hiển thị
+            let html = `<div class="p-2 border rounded-lg shadow-md">`;
+            
+            // Helper function to render type tags
+            const renderTags = (types, multiplierText) => types.map(type => 
+                `<span class="pokemon-type-tag type-${type} text-xs p-1 cursor-default">${type.charAt(0).toUpperCase() + type.slice(1)}</span>`
+            ).join('');
+            
+            // 1. Điểm Yếu (Weaknesses)
+            if (weaknesses.length > 0) {
+                const x4Weaknesses = weaknesses.filter(type => damageMultipliers[type] === 4);
+                const x2Weaknesses = weaknesses.filter(type => damageMultipliers[type] === 2);
+
+                html += `<div class="matchup-container matchup-weakness mt-2">
+                            <h3 class="font-bold text-red-700 mb-2">ĐIỂM YẾU (X2 / X4)</h3>
+                            ${x4Weaknesses.length > 0 ? `
+                                <p class="font-semibold text-red-900 mb-1">X4 (Điểm Yếu Kép):</p>
+                                <div class="flex flex-wrap gap-2 mb-2">${renderTags(x4Weaknesses)}</div>
+                            ` : ''}
+                            ${x2Weaknesses.length > 0 ? `
+                                <p class="font-semibold text-red-800 mb-1">X2 (Điểm Yếu Đơn):</p>
+                                <div class="flex flex-wrap gap-2">${renderTags(x2Weaknesses)}</div>
+                            ` : ''}
+                        </div>`;
+            } else {
+                 html += `<div class="matchup-container matchup-resistance mt-2">
+                            <h3 class="font-bold text-green-700">KHÔNG CÓ ĐIỂM YẾU GÂY SÁT THƯƠNG GẤP ĐÔI HOẶC HƠN!</h3>
+                        </div>`;
+            }
+
+            // 2. Kháng (Resistances)
+            if (resistances.length > 0) {
+                const x025Resistances = resistances.filter(type => damageMultipliers[type] === 0.25);
+                const x05Resistances = resistances.filter(type => damageMultipliers[type] === 0.5);
+                
+                html += `<div class="matchup-container matchup-resistance mt-4">
+                            <h3 class="font-bold text-green-700 mb-2">KHÁNG (X0.5 / X0.25)</h3>
+                             ${x025Resistances.length > 0 ? `
+                                <p class="font-semibold text-green-900 mb-1">X0.25 (Kháng Kép):</p>
+                                <div class="flex flex-wrap gap-2 mb-2">${renderTags(x025Resistances)}</div>
+                            ` : ''}
+                            ${x05Resistances.length > 0 ? `
+                                <p class="font-semibold text-green-800 mb-1">X0.5 (Kháng Đơn):</p>
+                                <div class="flex flex-wrap gap-2">${renderTags(x05Resistances)}</div>
+                            ` : ''}
+                        </div>`;
+            }
+
+            // 3. Miễn Nhiễm (Immunities)
+            if (immunities.length > 0) {
+                 html += `<div class="matchup-container matchup-immunity mt-4">
+                            <h3 class="font-bold text-blue-700 mb-2">MIỄN NHIỄM (X0.0)</h3>
+                            <div class="flex flex-wrap gap-2">${renderTags(immunities)}</div>
+                        </div>`;
+            }
+            
+            html += `</div>`;
+            matchupResultArea.innerHTML = html;
+        }
+
+
+        // **CHỈNH SỬA: fetchPokemonName** (Để ẩn kết quả tương quan hệ khi tra cứu đơn)
+        async function fetchPokemonName() {
+            // ẨN: Kết quả tra cứu hệ và danh sách hệ khi tìm ID mới
+            pokemonResult.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            loadingMessage.classList.add('hidden');
+            typePokemonListArea.classList.add('hidden');
+            matchupResultArea.innerHTML = ''; // ẨN: Khu vực tương quan hệ
+
+            const id = parseInt(idInput.value, 10);
+            // ... (Phần còn lại của hàm giữ nguyên) ...
+
+            if (isNaN(id) || id <= 0 || id > MAX_POKEMON_ID) {
+                errorText.textContent = `Vui lòng nhập một số ID Pokémon hợp lệ (từ 1 đến ${MAX_POKEMON_ID}).`;
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+
+            loadingMessage.classList.remove('hidden');
+            searchButton.disabled = true;
+            searchButton.textContent = 'Đang tìm...';
+            
+            try {
+                const url = API_BASE_URL + id;
+                const response = await fetch(url);
+
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error(`Không tìm thấy Pokémon với ID: ${id}. Vui lòng thử một ID khác.`);
+                    }
+                    throw new Error(`Lỗi khi gọi API: ${response.status} ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                
+                const pokemonName = data.name;
+                const imageUrl = data.sprites.front_default; 
+                const pokemonTypes = data.types; 
+                const pokemonAbilities = data.abilities; 
+
+                displayId.textContent = id;
+                displayName.textContent = pokemonName;
+                
+                if (imageUrl) {
+                    pokemonImage.src = imageUrl;
+                    pokemonImage.alt = `Hình ảnh của ${pokemonName}`;
+                } else {
+                    pokemonImage.src = ''; 
+                    pokemonImage.alt = 'Không có ảnh';
+                }
+
+                abilitiesContainer.innerHTML = '';
+                if (pokemonAbilities && pokemonAbilities.length > 0) {
+                    pokemonAbilities.forEach(abilityInfo => {
+                        const abilityName = abilityInfo.ability.name;
+                        const isHidden = abilityInfo.is_hidden;
+                        
+                        const abilityElement = document.createElement('span');
+                        let textContent = abilityName.charAt(0).toUpperCase() + abilityName.slice(1);
+                        
+                        if (isHidden) {
+                            textContent += ' (Ẩn)';
+                            abilityElement.className = 'italic text-red-600 font-semibold';
+                        } else {
+                            abilityElement.className = 'font-medium text-gray-800';
+                        }
+
+                        abilityElement.textContent = textContent;
+                        abilitiesContainer.appendChild(abilityElement);
+                    });
+                } else {
+                     abilitiesContainer.innerHTML = '<span class="text-gray-500 italic">Không có thông tin đặc tính.</span>';
+                }
+
+                typesContainer.innerHTML = '';
+                if (pokemonTypes && pokemonTypes.length > 0) {
+                    pokemonTypes.forEach(typeInfo => {
+                        const typeName = typeInfo.type.name;
+                        const typeElement = document.createElement('span');
+                        
+                        typeElement.className = `pokemon-type-tag type-${typeName} text-sm mr-2 p-1.5`; 
+                        typeElement.textContent = typeName.charAt(0).toUpperCase() + typeName.slice(1);
+                        
+                        // Thêm sự kiện nhấp chuột
+                        typeElement.addEventListener('click', () => {
+                            // Tự động chọn hệ này vào mục tra cứu điểm mạnh/yếu
+                            primaryTypeMatchup.value = typeName;
+                            secondaryTypeMatchup.value = pokemonTypes.length > 1 ? pokemonTypes.find(t => t.type.name !== typeName)?.type.name || '' : '';
+                            displayTypeMatchup();
+                        });
+
+                        typesContainer.appendChild(typeElement);
+                    });
+                } else {
+                     typesContainer.innerHTML = '<span class="text-gray-500 italic">Không có thông tin hệ.</span>';
+                }
+
+
+                pokemonResult.classList.remove('hidden');
+
+            } catch (error) {
+                console.error("Lỗi tra cứu Pokémon:", error);
+                errorText.textContent = error.message;
+                errorMessage.classList.remove('hidden');
+
+            } finally {
+                loadingMessage.classList.add('hidden');
+                searchButton.disabled = false;
+                searchButton.textContent = 'Tìm Pokémon';
+            }
+        }
+        
+        // ... (Các hàm còn lại: fetchPokemonByType, renderPokemonListByType, getFilteredPokemonIds, fetchRandomTeam) ...
+        // (Tôi đã lược bỏ phần thân của các hàm này ở đây để giữ file code ngắn gọn, nhưng chúng vẫn phải được giữ nguyên trong file HTML hoàn chỉnh)
+        // **LƯU Ý QUAN TRỌNG: CẦN THÊM LẠI CÁC HÀM CÒN LẠI VÀO PHẦN CODE CUỐI CÙNG**
+
+
+        /**
+         * Hàm khởi tạo
+         */
+        document.addEventListener('DOMContentLoaded', async () => {
+            hideAllMessages();
+            populateTypeSelects(); // Thêm options cho tất cả các Select
+            await fetchAllTypesData(); // Tải dữ liệu tương quan hệ ngay khi tải trang
+
+            // Add Enter key event for ID input
+            idInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    fetchPokemonName();
+                }
+            });
+            
+            // Gắn chức năng cho nút TẠO ĐỘI NGẪU NHIÊN
+            generateTeamButton.addEventListener('click', () => {
+                 // Ẩn kết quả tra cứu đơn, danh sách hệ và tương quan hệ khi tạo đội mới
+                 pokemonResult.classList.add('hidden');
+                 typePokemonListArea.classList.add('hidden'); 
+                 matchupResultArea.innerHTML = '';
+                 fetchRandomTeam();
+            });
+            
+            // Tạm thời hiển thị message loading khi đang tải dữ liệu tương quan
+            if (Object.keys(typeMatchupData).length < ALL_TYPES.length) {
+                matchupLoadingMessage.classList.remove('hidden');
+            }
+        });
+        
+        // --- CÁC HÀM CÒN LẠI (GIỮ NGUYÊN) ---
+        // (Vui lòng đảm bảo các hàm sau vẫn còn trong file HTML của bạn)
+
+        /*
+        function getRandomPokemonId(min = 1, max = MAX_POKEMON_ID) { ... }
+        function renderPokemonCard(data, container, isSimple = false) { ... }
+        async function getFilteredPokemonIds(selectedGen, selectedType) { ... }
+        async function fetchRandomTeam() { ... }
+        async function fetchPokemonByType(typeName) { ... }
+        function renderPokemonListByType(pokemonData, typeName) { ... }
+        */
+        
+        // Vui lòng chèn lại tất cả các hàm này vào đây
+        
+        // Tôi sẽ chèn lại phần còn lại của script ở đây để đảm bảo tính toàn vẹn.
+        
+        // **CÁC HÀM TỪ PHIÊN BẢN TRƯỚC (CẦN THÊM VÀO ĐÂY)**
+
+        /**
+         * Returns a random Pokémon ID within a specified range (inclusive).
+         */
+        function getRandomPokemonId(min = 1, max = MAX_POKEMON_ID) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+        
+        /**
+         * Common function to create and render a Pokémon card.
+         * The `isSimple` flag determines if it's a small team card or a very simple list card.
+         */
+        function renderPokemonCard(data, container, isSimple = false) {
+            const pokemonName = data.name;
+            const pokemonId = data.id;
+            // Use different sprite for simple list
+            const imageUrl = isSimple ? data.sprites.front_default || data.sprites.other['official-artwork'].front_default : data.sprites.front_default; 
+            const pokemonTypes = data.types;
+
+            // Create the main card container
+            const card = document.createElement('div');
+            
+            if (isSimple) {
+                // Style for list card
+                card.className = "bg-white p-2 rounded-lg shadow-sm border border-gray-100 flex flex-col items-center text-center transform hover:scale-[1.05] transition duration-150 cursor-pointer";
+                card.onclick = () => {
+                    // Cập nhật ID input và tự động tra cứu khi nhấp vào thẻ list
+                    idInput.value = pokemonId;
+                    fetchPokemonName();
+                    // Cuộn lên khu vực kết quả đơn
+                    document.getElementById('pokemonIdInput').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                };
+            } else {
+                 // Style for team card
+                card.className = "bg-white p-3 rounded-lg shadow-lg border border-gray-200 flex flex-col items-center transform hover:scale-[1.03] transition duration-150";
+            }
+            
+            // Image, Name, and ID
+            const imageSize = isSimple ? 'w-10 h-10' : 'w-16 h-16';
+            const nameSize = isSimple ? 'text-xs' : 'text-sm';
+
+            card.innerHTML = `
+                <img src="${imageUrl || 'https://placehold.co/80x80/eeeeee/333333?text=N%2FA'}" alt="${pokemonName}" class="${imageSize} object-contain mb-1">
+                <p class="text-gray-700 text-[10px] font-mono">#${pokemonId}</p>
+                <p class="font-bold ${nameSize} text-indigo-700 capitalize mb-1 text-center">${pokemonName}</p>
+            `;
+            
+            // Ability (Đặc tính) - Only for non-simple cards (team)
+            if (!isSimple) {
+                const abilities = data.abilities;
+                const abilityDiv = document.createElement('div');
+                abilityDiv.className = "mt-1";
+                
+                if (abilities && abilities.length > 0) {
+                    // Find the first regular ability or fall back to the first one
+                    const mainAbility = abilities.find(a => !a.is_hidden) || abilities[0];
+                    const abilityName = mainAbility.ability.name;
+                    const isHidden = mainAbility.is_hidden;
+                    
+                    let display = abilityName.charAt(0).toUpperCase() + abilityName.slice(1);
+                    if (isHidden) {
+                        display += ' (H)'; // (H) for Hidden
+                    }
+                    
+                    abilityDiv.innerHTML = `<p class="text-xs text-gray-500 italic truncate" title="Đặc tính: ${display}">${display}</p>`;
+
+                } else {
+                    abilityDiv.innerHTML = `<p class="text-xs text-gray-500 italic">Không có đặc tính</p>`;
+                }
+                card.appendChild(abilityDiv);
+            }
+
+            // Types (Hệ)
+            const typesDiv = document.createElement('div');
+            typesDiv.className = "flex justify-center flex-wrap gap-1 mt-1";
+            const tagSize = isSimple ? 'text-[8px] p-0.5' : 'text-xs';
+
+            if (pokemonTypes && pokemonTypes.length > 0) {
+                pokemonTypes.forEach(typeInfo => {
+                    const typeName = typeInfo.type.name;
+                    const typeElement = document.createElement('span');
+                    
+                    // Note: In simple list, these tags are NOT clickable to avoid infinite loops and complexity
+                    typeElement.className = `pokemon-type-tag type-${typeName} ${tagSize}`;
+                    typeElement.textContent = typeName.charAt(0).toUpperCase() + typeName.slice(1);
+                    
+                    typesDiv.appendChild(typeElement);
+                });
+            }
+
+            card.appendChild(typesDiv);
+            container.appendChild(card);
+        }
+
+        /**
+         * Fetches a list of Pokémon filtered by the selected Type and Generation.
+         */
+        async function getFilteredPokemonIds(selectedGen, selectedType) {
+            let possiblePokemonIds = [];
+
+            // 1. Apply Generation Filter if selected
+            if (selectedGen && GEN_RANGES[selectedGen]) {
+                const range = GEN_RANGES[selectedGen];
+                for (let i = range.min; i <= range.max; i++) {
+                    possiblePokemonIds.push(i);
+                }
+            } else {
+                // If no Gen selected, include all known IDs
+                for (let i = 1; i <= MAX_POKEMON_ID; i++) {
+                    possiblePokemonIds.push(i);
+                }
+            }
+            
+            // 2. Apply Type Filter if selected
+            if (selectedType) {
+                const typeUrl = API_TYPE_URL + selectedType;
+                const response = await fetch(typeUrl);
+
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch type data for ${selectedType}`);
+                }
+
+                const typeData = await response.json();
+                // Extract only IDs within the MAX_POKEMON_ID range (and non-mega/alternate forms if possible - though pokeapi handles this ok for simple ID ranges)
+                const pokemonOfType = typeData.pokemon
+                    .map(item => {
+                        const match = item.pokemon.url.match(/\/(\d+)\/$/);
+                        return match ? Number(match[1]) : null;
+                    })
+                    .filter(id => id !== null && id <= MAX_POKEMON_ID); // Filter out nulls and forms > MAX_POKEMON_ID
+                
+                // Intersect the Gen-filtered list with the Type-filtered list
+                possiblePokemonIds = possiblePokemonIds.filter(id => pokemonOfType.includes(id));
+            }
+
+            return possiblePokemonIds;
+        }
+
+
+        /**
+         * Generates and displays 6 random Pokémon based on the selected filters.
+         */
+        async function fetchRandomTeam() {
+            hideAllMessages(); 
+            
+            teamLoadingMessage.classList.remove('hidden');
+            generateTeamButton.disabled = true;
+            generateTeamButton.textContent = 'Đang tạo đội...';
+
+            const selectedGen = genFilter.value;
+            const selectedType = typeFilter.value;
+
+            try {
+                // Get the list of all possible Pokémon IDs based on filters
+                const availableIds = await getFilteredPokemonIds(selectedGen, selectedType);
+                
+                if (availableIds.length === 0) {
+                     randomTeamContainer.innerHTML = `<div class="col-span-full text-center text-red-600 bg-red-100 p-4 rounded-lg">Không tìm thấy Pokémon nào với bộ lọc này.</div>`;
+                     return;
+                }
+
+                const teamIds = [];
+                const teamSize = Math.min(6, availableIds.length); 
+
+                // Select unique IDs from the filtered list
+                for (let i = 0; i < teamSize; i++) {
+                    let randomId;
+                    let uniqueIdFound = false;
+                    
+                    while (!uniqueIdFound) {
+                        const randomIndex = Math.floor(Math.random() * availableIds.length);
+                        randomId = availableIds[randomIndex];
+                        
+                        if (!teamIds.includes(randomId)) {
+                            teamIds.push(randomId);
+                            uniqueIdFound = true;
+                        }
+                    }
+                }
+
+                // Create array of Promises for 6 simultaneous API calls
+                const fetchPromises = teamIds.map(id => 
+                    fetch(API_BASE_URL + id).then(res => {
+                        if (!res.ok) {
+                            throw new Error(`Failed to fetch ID ${id}`);
+                        }
+                        return res.json();
+                    })
+                );
+
+                // Wait for all Promises to resolve
+                const results = await Promise.all(fetchPromises);
+                
+                // Render each Pokémon card in the team container
+                results.forEach(data => {
+                    renderPokemonCard(data, randomTeamContainer, false); // Use non-simple card for team
+                });
+
+            } catch (error) {
+                console.error("Lỗi tạo đội Pokémon:", error);
+                randomTeamContainer.innerHTML = `<div class="col-span-full text-center text-red-600 bg-red-100 p-4 rounded-lg">Đã xảy ra lỗi khi tạo đội. Vui lòng thử lại. (${error.message})</div>`;
+            } finally {
+                teamLoadingMessage.classList.add('hidden');
+                generateTeamButton.disabled = false;
+                generateTeamButton.textContent = 'TẠO ĐỘI NGẪU NHIÊN NGAY';
+            }
+        }
+
+        /**
+         * Fetches and displays a list of all Pokémon of a specific type.
+         */
+        async function fetchPokemonByType(typeName) {
+            typePokemonListArea.classList.add('hidden'); // Hide previous list
+            typeListContainer.innerHTML = '';
+            typeListLoading.classList.remove('hidden');
+            typeListName.textContent = typeName;
+            
+            // Ẩn các khu vực khác ở cột trái
+            pokemonResult.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            matchupResultArea.innerHTML = '';
+
+
+            try {
+                const url = API_TYPE_URL + typeName.toLowerCase();
+                const response = await fetch(url);
+
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch type data for ${typeName}`);
+                }
+
+                const data = await response.json();
+                
+                // Lọc ra các Pokémon có ID hợp lệ (<= MAX_POKEMON_ID)
+                const pokemonList = data.pokemon
+                    .map(item => {
+                        const match = item.pokemon.url.match(/\/(\d+)\/$/);
+                        return { 
+                            id: match ? Number(match[1]) : null, 
+                            name: item.pokemon.name 
+                        };
+                    })
+                    .filter(p => p.id !== null && p.id <= MAX_POKEMON_ID)
+                    .sort((a, b) => a.id - b.id); // Sắp xếp theo ID
+
+                
+                if (pokemonList.length === 0) {
+                    typeListContainer.innerHTML = `<div class="col-span-full text-center text-gray-500 p-4">Không tìm thấy Pokémon nào thuộc hệ này.</div>`;
+                    typePokemonListArea.classList.remove('hidden');
+                    return;
+                }
+                
+                // Chỉ lấy 100 Pokémon đầu tiên để tránh quá tải API
+                const top100Pokemon = pokemonList.slice(0, 100);
+                
+                const fetchPromises = top100Pokemon.map(p => 
+                    fetch(API_BASE_URL + p.id).then(res => {
+                        if (!res.ok) {
+                            console.warn(`Lỗi khi fetch chi tiết Pokémon ID ${p.id}. Bỏ qua.`);
+                            return null;
+                        }
+                        return res.json();
+                    })
+                );
+
+                const results = (await Promise.all(fetchPromises)).filter(p => p !== null);
+                
+                renderPokemonListByType(results, typeName);
+
+            } catch (error) {
+                console.error("Lỗi tra cứu danh sách theo Hệ:", error);
+                typeListContainer.innerHTML = `<div class="col-span-full text-center text-red-600 bg-red-100 p-4 rounded-lg">Đã xảy ra lỗi khi tải danh sách. (${error.message})</div>`;
+                typePokemonListArea.classList.remove('hidden');
+            } finally {
+                typeListLoading.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Renders the list of Pokémon of a specific type.
+         */
+        function renderPokemonListByType(pokemonData, typeName) {
+            typeListContainer.innerHTML = '';
+            
+            if (pokemonData.length === 0) {
+                typeListContainer.innerHTML = `<div class="col-span-full text-center text-gray-500 p-4">Không tìm thấy chi tiết Pokémon nào.</div>`;
+            } else {
+                pokemonData.forEach(data => {
+                    renderPokemonCard(data, typeListContainer, true); // Sử dụng card đơn giản (isSimple = true)
+                });
+            }
+            
+            typePokemonListArea.classList.remove('hidden');
+            // Cuộn đến khu vực danh sách hệ
+            typePokemonListArea.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+
+    </script>
+</body>
+</html>
